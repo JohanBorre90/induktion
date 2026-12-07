@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>4 · Faradays induktionslov</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a href="index.html">← Oversigt</a>
+  <h1>4 · Faradays induktionslov: U<sub>ind</sub> = −dΦ<sub>B</sub>/dt</h1>
+  <span class="lvl">Niveau: mellem</span>
+</header>
+<main>
+<div class="layout">
+  <div>
+    <div class="card">
+      <canvas id="scene" class="scene short"></canvas>
+      <p class="hint">Spolen sidder i et homogent magnetfelt, hvis styrke du kan styre. Blå linjer: feltet B. Lilla pil: spolens normal.</p>
+    </div>
+    <div class="card">
+      <div class="graph-head">
+        <button id="pause">⏸ Pause</button>
+        <button id="clear">Ryd grafer</button>
+        <span class="grow"></span>
+        <label>Tidsakse
+          <select id="win"><option value="5">5 s</option><option value="10" selected>10 s</option><option value="20">20 s</option></select></label>
+      </div>
+      <canvas id="gB" class="graph"></canvas>
+      <canvas id="gPhi" class="graph"></canvas>
+      <canvas id="gU" class="graph"></canvas>
+      <p class="hint">Hold musen over graferne for at aflæse samhørende værdier. Brug Pause, når du skal aflæse hældninger.</p>
+    </div>
+  </div>
+
+  <aside class="card controls">
+    <h3>Magnetfeltet B</h3>
+    <div class="seg">
+      <label><input type="radio" name="mode" value="manual" checked>Manuel</label>
+      <label><input type="radio" name="mode" value="prog">Program</label>
+    </div>
+    <div id="manualCtrls">
+      <div class="ctrl"><div class="row"><label for="Bset">B</label><output id="BsetOut"></output></div>
+        <input type="range" id="Bset" min="-0.1" max="0.1" step="0.001" value="0"></div>
+      <div class="btnrow"><button id="B0">B = 0</button></div>
+      <p class="note">Feltet følger skyderen med en lille forsinkelse. Træk langsomt og hurtigt.</p>
+    </div>
+    <div id="progCtrls" hidden>
+      <div class="ctrl"><div class="row"><label for="prof">Forløb</label>
+        <select id="prof">
+          <option value="ramp">Op – konstant – hurtigt ned</option>
+          <option value="onoff">Tænd og sluk</option>
+          <option value="rev">Vend feltet</option>
+          <option value="tri">Trekant (gentages)</option>
+          <option value="sine">Sinus (gentages)</option>
+        </select></div></div>
+      <div class="btnrow"><button class="primary" id="start">▶ Start forløbet</button></div>
+    </div>
+
+    <h3>Spolen</h3>
+    <div class="ctrl"><div class="row"><label for="N">Antal vindinger N</label><output id="NOut"></output></div>
+      <input type="range" id="N" min="10" max="500" step="10" value="100"></div>
+    <div class="ctrl"><div class="row"><label for="A">Tværsnitsareal A</label><output id="AOut"></output></div>
+      <input type="range" id="A" min="10" max="100" step="5" value="50"></div>
+    <div class="ctrl"><div class="row"><label for="th">Vinkel θ</label><output id="thOut"></output></div>
+      <input type="range" id="th" min="0" max="180" step="1" value="0"></div>
+    <label class="check"><input type="checkbox" id="showCur" checked> Vis strømretning</label>
+    <label class="check"><input type="checkbox" id="showBind" checked> Vis induceret felt B<sub>ind</sub></label>
+
+    <h3>Målinger</h3>
+    <dl class="readout">
+      <dt>B</dt><dd id="oB">–</dd>
+      <dt>dB/dt</dt><dd id="oDB">–</dd>
+      <dt>Φ<sub>B</sub> (én vinding)</dt><dd id="oPhi">–</dd>
+      <dt>Målt U<sub>ind</sub></dt><dd id="oU">–</dd>
+    </dl>
+    <div class="formula" id="formula"></div>
+    <p class="note" id="turnNote" hidden>⚠ Spolen drejes eller ændrer areal lige nu. Det ændrer også fluxen – og dermed U<sub>ind</sub>!</p>
+  </aside>
+</div>
+
+<section class="card tasks">
+  <h2>Undersøg</h2>
+  <ol>
+    <li><b>Manuel:</b> Sæt B til en fast værdi. Hvad er U<sub>ind</sub>? Ændr så B langsomt og derefter hurtigt. Hvad bestemmer størrelsen af U<sub>ind</sub>?</li>
+    <li><b>Program „Op – konstant – hurtigt ned“:</b> Sammenlign graferne for Φ<sub>B</sub> og U<sub>ind</sub>. Hvornår er U<sub>ind</sub> = 0? Hvorfor er U<sub>ind</sub> negativ, mens Φ<sub>B</sub> vokser? Hvorfor er |U<sub>ind</sub>| størst til sidst?</li>
+    <li>Tryk Pause under stigningen. Aflæs to punkter på Φ<sub>B</sub>-grafen og beregn hældningen dΦ<sub>B</sub>/dt. Beregn −N·dΦ<sub>B</sub>/dt og sammenlign med U<sub>ind</sub>-grafen.</li>
+    <li>Vis med simulationen, at U<sub>ind</sub> er proportional med N og med A. Hvad sker der ved θ = 60° og ved θ = 90°? Forklar ud fra U<sub>ind</sub> = −N·A·cos θ·dB/dt.</li>
+    <li><b>Vend feltet:</b> Φ<sub>B</sub> skifter fortegn undervejs. Skifter U<sub>ind</sub> også fortegn? Forklar.</li>
+    <li><b>Trekant</b> og <b>Sinus:</b> Skitsér, hvordan du forventer, at U<sub>ind</sub>-grafen ser ud, før du starter. Hvor på Φ<sub>B</sub>-grafen er U<sub>ind</sub> størst?</li>
+    <li>Hold B konstant (fx 80 mT) og træk i skyderen for θ. Der induceres en spænding, selvom B er konstant! Forklar ud fra Φ<sub>B</sub> = B·A·cos θ. (Det er princippet i generatoren – se simulation 5.)</li>
+    <li>Slå „Vis induceret felt“ til og kontrollér Lenz' lov: Peger B<sub>ind</sub> modsat B, når |Φ<sub>B</sub>| vokser, og samme vej, når |Φ<sub>B</sub>| aftager?</li>
+  </ol>
+</section>
+</main>
+
+<script src="common.js"></script>
+<script>
+'use strict';
+const P = { mode: 'manual', Bset: 0, prof: 'ramp', N: 100, A: 50, th: 0, showCur: true, showBind: true };
+const S = { t: 0, t0: 0, B: 0, A: 50, th: 0, phiPrev: null, phi: 0, U: 0, dBdt: 0, dBdtDisp: 0, paused: false, lastSample: -1, chev: 0, turning: false };
+
+const PROFILES = {
+  ramp: t => t < 1 ? 0 : t < 3 ? 0.08 * (t - 1) / 2 : t < 5 ? 0.08 : t < 5.5 ? 0.08 * (5.5 - t) / 0.5 : 0,
+  onoff: t => 0.08 * (smoothstep((t - 1) / 0.15) - smoothstep((t - 5) / 0.15)),
+  rev: t => t < 1 ? 0.06 : t < 4 ? 0.06 - 0.12 * (t - 1) / 3 : -0.06,
+  tri: t => { if (t < 0) return 0; const x = (t % 4) / 4; return 0.06 * (x < 0.25 ? 4 * x : x < 0.75 ? 2 - 4 * x : 4 * x - 4); },
+  sine: t => t < 0 ? 0 : 0.06 * Math.sin(2 * Math.PI * 0.5 * t),
+};
+
+const cursor = { t: null };
+const gB = new RollingGraph($('#gB'), { label: 'Magnetfelt B', unit: 'T', color: '#2f6fde', minScale: 1e-2, window: 10, cursor });
+const gPhi = new RollingGraph($('#gPhi'), { label: 'Flux gennem én vinding Φ_{B}', unit: 'Wb', color: '#7b4bd6', minScale: 1e-5, window: 10, cursor });
+const gU = new RollingGraph($('#gU'), { label: 'Induceret spænding U_{ind}', unit: 'V', color: '#d8343f', minScale: 1e-3, window: 10, cursor });
+const graphs = [gB, gPhi, gU];
+
+function physics(dt) {
+  const n = 10, h = dt / n;
+  for (let i = 0; i < n; i++) {
+    S.t += h;
+    const Bold = S.B, thOld = S.th, Aold = S.A;
+    if (P.mode === 'manual') S.B += (P.Bset - S.B) * (1 - Math.exp(-h / 0.12));
+    else S.B = PROFILES[P.prof](S.t - S.t0);
+    S.A += (P.A - S.A) * (1 - Math.exp(-h / 0.25));
+    S.th += (P.th * Math.PI / 180 - S.th) * (1 - Math.exp(-h / 0.25));
+    S.turning = Math.abs(S.th - thOld) / h > 0.02 || Math.abs(S.A - Aold) / h > 0.5;
+    const phi = S.B * S.A * 1e-4 * Math.cos(S.th);
+    S.U = S.phiPrev === null ? 0 : -P.N * (phi - S.phiPrev) / h;
+    S.dBdt = (S.B - Bold) / h;
+    S.phiPrev = phi; S.phi = phi;
+    if (S.t - S.lastSample >= gU.o.window / 1500) {
+      gB.push(S.t, S.B); gPhi.push(S.t, phi); gU.push(S.t, S.U); S.lastSample = S.t;
+    }
+  }
+  S.dBdtDisp += (S.dBdt - S.dBdtDisp) * 0.25;
+}
+
+const scene = $('#scene');
+function drawScene(dt) {
+  const { ctx, w, h } = setupCanvas(scene);
+  ctx.clearRect(0, 0, w, h);
+  const cx = w * 0.45, cy = h * 0.52, pxcm = h / 20;
+
+  // feltlinjer: tæthed ∝ |B|
+  const M = Math.round(Math.abs(S.B) / 0.1 * 26), dir = Math.sign(S.B);
+  for (let i = 1; i <= M; i++) {
+    const x = 20 + (w - 40) * halton(i, 2);
+    ctx.strokeStyle = 'rgba(47,111,222,0.45)'; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(x, 8); ctx.lineTo(x, h - 8); ctx.stroke();
+    for (const yy of [0.15, 0.5, 0.85]) {
+      const y = h * yy + (i % 3) * 14;
+      drawArrow(ctx, x, y + dir * 6, x, y - dir * 6, 'rgba(47,111,222,0.7)', 1.3, 8);
+    }
+  }
+  ctx.fillStyle = '#2f6fde'; ctx.font = 'italic 600 16px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  ctx.fillText(M ? `B = ${fmtSI(S.B, 'T')}` : 'B = 0', 12, 10);
+
+  // spole (lokalt, roteret koordinatsystem)
+  const r = Math.sqrt(S.A / Math.PI) * pxcm, rx = r, ry = r * 0.3;
+  const nT = clamp(Math.round(P.N / 40), 1, 12), gap = 5;
+  const uRel = S.U / gU.scale;
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(S.th);
+  ctx.fillStyle = 'rgba(120,120,120,0.18)'; ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, 2 * Math.PI); ctx.fill();
+  const ys = []; for (let i = 0; i < nT; i++) ys.push((i - (nT - 1) / 2) * gap);
+  ctx.strokeStyle = '#9a4f1c'; ctx.lineWidth = 2.5;
+  for (const y of ys) { ctx.beginPath(); ctx.ellipse(0, y, rx, ry, 0, Math.PI, 2 * Math.PI); ctx.stroke(); }
+  ctx.strokeStyle = '#d07a35'; ctx.lineWidth = 3;
+  for (const y of ys) { ctx.beginPath(); ctx.ellipse(0, y, rx, ry, 0, 0, Math.PI); ctx.stroke(); }
+  ctx.fillStyle = '#555'; ctx.font = 'italic 600 14px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('A', -rx * 0.45, 2);
+  S.chev -= clamp(uRel, -2, 2) * dt * 0.8;
+  if (P.showCur) {
+    const a = clamp((Math.abs(uRel) - 0.03) / 0.2, 0, 1);
+    for (const y of ys) drawCurrentChevrons(ctx, 0, y, rx, ry, Math.sign(S.U), S.chev, a);
+  }
+  // normal
+  drawArrow(ctx, 0, 0, 0, -Math.max(70, ry + 50), '#7b4bd6', 3, 12);
+  ctx.fillStyle = '#7b4bd6'; ctx.font = 'italic 600 15px system-ui'; ctx.textAlign = 'left';
+  ctx.fillText('n', 7, -Math.max(70, ry + 50) + 6);
+  // induceret felt
+  if (P.showBind) {
+    const L = clamp(uRel, -1.1, 1.1) * 70, bx = -rx - 30;
+    if (Math.abs(L) > 3) drawArrow(ctx, bx, L / 2, bx, -L / 2, '#1f9d55', 4, 12);
+    ctx.fillStyle = '#1f9d55'; ctx.font = '600 13px system-ui'; ctx.textAlign = 'right';
+    drawRich(ctx, 'B_{ind}', bx - 8, 0, 'right');
+  }
+  ctx.restore();
+
+  // lodret reference og vinkel
+  const nl = Math.max(70, ry + 50);
+  ctx.setLineDash([4, 4]); ctx.strokeStyle = '#444'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy - nl); ctx.stroke(); ctx.setLineDash([]);
+  if (S.th > 0.02) {
+    ctx.beginPath(); ctx.arc(cx, cy, 38, -Math.PI / 2, -Math.PI / 2 + S.th); ctx.stroke();
+    ctx.fillStyle = '#1d2433'; ctx.font = 'italic 15px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('θ', cx + 50 * Math.sin(S.th / 2), cy - 50 * Math.cos(S.th / 2));
+  }
+  // forklaring
+  ctx.fillStyle = '#5b6478'; ctx.font = '12px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.fillText(`N = ${P.N} vindinger   ·   Positiv omløbsretning: mod uret set fra normalens spids`, 12, h - 10);
+  if (S.paused) { ctx.fillStyle = '#d8343f'; ctx.font = '600 14px system-ui'; ctx.fillText('Pause', 12, 48); }
+}
+
+let roT = 0;
+function readouts(dt) {
+  roT += dt; if (roT < 0.1) return; roT = 0;
+  $('#oB').textContent = fmtSI(S.B, 'T');
+  $('#oDB').textContent = fmtSI(S.dBdtDisp, 'T/s');
+  $('#oPhi').textContent = fmtSI(S.phi, 'Wb');
+  $('#oU').textContent = fmtSI(S.U, 'V');
+  const A = S.A * 1e-4, c = Math.cos(S.th), Uf = -P.N * A * c * S.dBdtDisp;
+  $('#formula').innerHTML =
+    `<div class="big">U<sub>ind</sub> = −N · A · cos θ · dB/dt</div>` +
+    `= −${P.N} · ${fmt(A, 4)} m² · cos(${fmt(S.th * 180 / Math.PI, 0)}°) · (${fmtSI(S.dBdtDisp, 'T/s')})<br>= <b>${fmtSI(Uf, 'V')}</b>`;
+  $('#turnNote').hidden = !S.turning;
+}
+
+/* ---- kontroller ---- */
+function setPaused(p) { S.paused = p; $('#pause').textContent = p ? '▶ Fortsæt' : '⏸ Pause'; }
+$('#pause').addEventListener('click', () => setPaused(!S.paused));
+$('#clear').addEventListener('click', () => { graphs.forEach(g => g.clear()); S.lastSample = -1; });
+$('#win').addEventListener('change', e => graphs.forEach(g => g.o.window = +e.target.value));
+const BsetEl = bindRange('Bset', v => fmtSI(v, 'T'), v => { P.Bset = v; });
+$('#B0').addEventListener('click', () => { BsetEl.value = 0; BsetEl.dispatchEvent(new Event('input')); });
+document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () => {
+  P.mode = r.value; S.phiPrev = null;
+  $('#manualCtrls').hidden = P.mode !== 'manual'; $('#progCtrls').hidden = P.mode !== 'prog';
+  if (P.mode === 'manual') { BsetEl.value = S.B; BsetEl.dispatchEvent(new Event('input')); }
+  else { S.t0 = S.t + 1e9; } // vent på Start (B holdes på profilens startværdi)
+}));
+bindSelect('prof', v => { P.prof = v; });
+$('#start').addEventListener('click', () => {
+  S.t0 = S.t; S.phiPrev = null; setPaused(false);
+  graphs.forEach(g => g.clear()); S.lastSample = -1;
+});
+bindRange('N', v => String(v), v => { P.N = v; S.phiPrev = null; });
+bindRange('A', v => fmt(v, 0) + ' cm²', v => { P.A = v; });
+bindRange('th', v => fmt(v, 0) + '°', v => { P.th = v; });
+bindCheck('showCur', v => { P.showCur = v; });
+bindCheck('showBind', v => { P.showBind = v; });
+
+startLoop(dt => {
+  if (!S.paused) physics(dt);
+  drawScene(S.paused ? 0 : dt);
+  graphs.forEach(g => g.draw(S.t));
+  readouts(dt);
+});
+</script>
+</body>
+</html>

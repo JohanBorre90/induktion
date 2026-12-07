@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>5 · Generatoren</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a href="index.html">← Oversigt</a>
+  <h1>5 · Generatoren – en roterende spole i et magnetfelt</h1>
+  <span class="lvl">Niveau: avanceret</span>
+</header>
+<main>
+<div class="layout">
+  <div>
+    <div class="card">
+      <canvas id="scene" class="scene short"></canvas>
+      <p class="hint">Træk i billedet for at se generatoren fra en anden vinkel. Feltet går fra nordpolen (rød) til sydpolen.</p>
+    </div>
+    <div class="two" style="margin-top:16px">
+      <div class="card">
+        <h2>Set ovenfra (langs drejeaksen)</h2>
+        <canvas id="top" class="small"></canvas>
+        <p class="hint" id="topHint">θ er vinklen mellem spolens normal og feltet.</p>
+      </div>
+      <div class="card">
+        <div class="graph-head">
+          <button id="pause">⏸ Pause</button>
+          <span class="grow"></span>
+          <label>Tidsakse
+            <select id="win"><option value="2">2 s</option><option value="5" selected>5 s</option><option value="10">10 s</option></select></label>
+        </div>
+        <canvas id="gPhi" class="graph" style="height:125px"></canvas>
+        <canvas id="gU" class="graph" style="height:125px"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <aside class="card controls">
+    <h3>Drejning</h3>
+    <div class="seg">
+      <label><input type="radio" name="mode" value="auto" checked>Motor</label>
+      <label><input type="radio" name="mode" value="manual">Drej selv</label>
+    </div>
+    <div id="autoCtrls">
+      <div class="ctrl"><div class="row"><label for="f">Omdrejningsfrekvens f</label><output id="fOut"></output></div>
+        <input type="range" id="f" min="0" max="5" step="0.1" value="0.5"></div>
+    </div>
+    <p class="note" id="manualNote" hidden>Træk rundt i billedet „Set ovenfra“ for at dreje spolen.</p>
+    <label class="check"><input type="checkbox" id="slow"> Langsom gengivelse (×0,2)</label>
+
+    <h3>Generatoren</h3>
+    <div class="ctrl"><div class="row"><label for="B">Magnetfelt B</label><output id="BOut"></output></div>
+      <input type="range" id="B" min="0.01" max="0.2" step="0.01" value="0.1"></div>
+    <div class="ctrl"><div class="row"><label for="N">Antal vindinger N</label><output id="NOut"></output></div>
+      <input type="range" id="N" min="10" max="500" step="10" value="100"></div>
+    <div class="ctrl"><div class="row"><label for="A">Spolens areal A</label><output id="AOut"></output></div>
+      <input type="range" id="A" min="50" max="400" step="10" value="200"></div>
+    <label class="check"><input type="checkbox" id="showCur" checked> Vis strømretning i spolen</label>
+
+    <h3>Målinger</h3>
+    <dl class="readout">
+      <dt>Vinkel θ</dt><dd id="oTh">–</dd>
+      <dt>Vinkelhastighed ω</dt><dd id="oW">–</dd>
+      <dt>Φ<sub>B</sub> (én vinding)</dt><dd id="oPhi">–</dd>
+      <dt>U<sub>ind</sub></dt><dd id="oU">–</dd>
+    </dl>
+    <div class="formula" id="formula"></div>
+  </aside>
+</div>
+
+<section class="card tasks">
+  <h2>Undersøg</h2>
+  <ol>
+    <li>Sæt f lavt (fx 0,2 Hz). Ved hvilke vinkler θ er fluxen gennem spolen størst, nul og mindst (mest negativ)?</li>
+    <li>Ved hvilke vinkler er U<sub>ind</sub> størst? Er det de samme vinkler, hvor fluxen er størst? Forklar med U<sub>ind</sub> = −N·dΦ<sub>B</sub>/dt – kig på hældningen af Φ<sub>B</sub>-grafen.</li>
+    <li>Vælg <b>Drej selv</b> og drej spolen langsomt og derefter hurtigt. Hvad betyder omdrejningshastigheden for U<sub>ind</sub>?</li>
+    <li>Fordobl f. Hvad sker der med perioden, og hvad sker der med den største spænding U<sub>max</sub>?</li>
+    <li>Aflæs U<sub>max</sub> på grafen og sammenlign med U<sub>max</sub> = N·B·A·ω. Undersøg, hvordan U<sub>max</sub> afhænger af N, B og A.</li>
+    <li>Kig på „Set ovenfra“. Den orange bjælke viser, hvor bred spolen ser ud „set fra feltet“. Forklar, hvorfor fluxen varierer som cos θ.</li>
+    <li><b>Udfordring:</b> Spolen drejer med konstant vinkelhastighed, så θ = ω·t. Brug Φ<sub>B</sub> = B·A·cos θ og U<sub>ind</sub> = −N·dΦ<sub>B</sub>/dt til at vise, at U<sub>ind</sub> = N·B·A·ω·sin(ω·t).</li>
+    <li>Slå strømretningen til og følg én side af spolen. Hvor mange gange skifter strømmen retning pr. omdrejning? Hvorfor kaldes det <i>vekselstrøm</i>?</li>
+  </ol>
+</section>
+</main>
+
+<script src="common.js"></script>
+<script>
+'use strict';
+const P = { mode: 'auto', f: 0.5, B: 0.1, N: 100, A: 200, slow: false, showCur: true };
+const S = { t: 0, th: 0, thT: 0, omega: 0, phiPrev: null, phi: 0, U: 0, paused: false, lastSample: -1, chev: 0 };
+const cam = new Camera(0.55, 0.3);
+const scene = $('#scene'), topC = $('#top');
+cam.attachDrag(scene);
+const cursor = { t: null };
+const gPhi = new RollingGraph($('#gPhi'), { label: 'Φ_{B} (én vinding)', unit: 'Wb', color: '#7b4bd6', minScale: 1e-4, window: 5, cursor });
+const gU = new RollingGraph($('#gU'), { label: 'U_{ind}', unit: 'V', color: '#d8343f', minScale: 1e-2, window: 5, cursor });
+
+const dims = () => { const hh = Math.sqrt(P.A / 1.2); return { hh, ww: 1.2 * hh }; };
+
+function physics(dtReal) {
+  const dt = dtReal * (P.slow ? 0.2 : 1), n = 20, h = dt / n;
+  for (let i = 0; i < n; i++) {
+    S.t += h;
+    const old = S.th;
+    if (P.mode === 'auto') S.th += 2 * Math.PI * P.f * h;
+    else S.th += (S.thT - S.th) * (1 - Math.exp(-h / 0.06));
+    S.omega = (S.th - old) / h;
+    const phi = P.B * P.A * 1e-4 * Math.cos(S.th);
+    S.U = S.phiPrev === null ? 0 : -P.N * (phi - S.phiPrev) / h;
+    S.phiPrev = phi; S.phi = phi;
+    if (S.t - S.lastSample >= gU.o.window / 1500) { gPhi.push(S.t, phi); gU.push(S.t, S.U); S.lastSample = S.t; }
+  }
+}
+
+function drawBox(ctx, x0, x1, y0, y1, z0, z1, col, label) {
+  const c = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]];
+  const faces = [[[0, 3, 7, 4], [-1, 0, 0]], [[1, 2, 6, 5], [1, 0, 0]], [[0, 1, 5, 4], [0, -1, 0]], [[3, 2, 6, 7], [0, 1, 0]], [[0, 1, 2, 3], [0, 0, -1]], [[4, 5, 6, 7], [0, 0, 1]]];
+  const ctr = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2];
+  const shade = [0.85, 0.85, 0.7, 1, 0.75, 0.95];
+  faces.forEach(([idx, nrm], k) => {
+    const a = cam.project(ctr), b = cam.project([ctr[0] + nrm[0], ctr[1] + nrm[1], ctr[2] + nrm[2]]);
+    if (b[2] - a[2] <= 0) return; // bagside
+    ctx.beginPath();
+    idx.forEach((i, j) => { const p = cam.project(c[i]); j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); });
+    ctx.closePath();
+    ctx.fillStyle = col; ctx.globalAlpha = shade[k]; ctx.fill(); ctx.globalAlpha = 1;
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1; ctx.stroke();
+  });
+  const p = cam.project([ctr[0], y1 + 3, ctr[2]]);
+  ctx.fillStyle = '#1d2433'; ctx.font = 'bold 18px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(label, p[0], p[1]);
+}
+
+function drawScene(dt) {
+  const { ctx, w, h } = setupCanvas(scene);
+  ctx.clearRect(0, 0, w, h);
+  cam.CX = w / 2; cam.CY = h / 2 + 10; cam.SC = Math.min(w / 66, h / 46);
+  const pr = p => cam.project(p);
+  const { hh, ww } = dims();
+  const th = S.th, n = [Math.cos(th), 0, Math.sin(th)], v = [-Math.sin(th), 0, Math.cos(th)];
+
+  // poler (tegnes i rækkefølge efter dybde)
+  const boxes = [[-31, -25, '#e0535c', 'N'], [25, 31, '#8fa6c9', 'S']];
+  boxes.sort((a, b) => pr([a[0], 0, 0])[2] - pr([b[0], 0, 0])[2]);
+  for (const [x0, x1, col, lab] of boxes) drawBox(ctx, x0, x1, -17, 17, -14, 14, col, lab);
+
+  // feltlinjer
+  const M = Math.round(P.B / 0.2 * 36);
+  for (let i = 1; i <= M; i++) {
+    const y = -14 + 28 * halton(i, 2), z = -11 + 22 * halton(i, 3);
+    const a = pr([-25, y, z]), b = pr([25, y, z]), m1 = pr([8, y, z]), m2 = pr([11, y, z]);
+    ctx.strokeStyle = 'rgba(47,111,222,0.35)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    drawArrow(ctx, m1[0], m1[1], m2[0], m2[1], 'rgba(47,111,222,0.6)', 1.2, 7);
+  }
+
+  // akse
+  const ax0 = pr([0, -hh / 2 - 9, 0]), ax1 = pr([0, hh / 2 + 9, 0]);
+  ctx.strokeStyle = '#666'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(ax0[0], ax0[1]); ctx.lineTo(ax1[0], ax1[1]); ctx.stroke();
+
+  // spole: hjørner i positiv omløbsretning om n
+  const corner = (sa, sb) => [sa * v[0] * ww / 2, sb * hh / 2, sa * v[2] * ww / 2];
+  const C = [corner(-1, -1), corner(-1, 1), corner(1, 1), corner(1, -1)].map(pr);
+  const facing = pr(n)[2] - pr([0, 0, 0])[2] > 0;
+  ctx.beginPath(); C.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath();
+  ctx.fillStyle = facing ? 'rgba(255,170,60,0.35)' : 'rgba(170,120,210,0.3)'; ctx.fill();
+  ctx.strokeStyle = '#c4662a'; ctx.lineWidth = 2 + Math.min(5, P.N / 80); ctx.lineJoin = 'round'; ctx.stroke();
+
+  // strømretning
+  const uRel = S.U / gU.scale;
+  S.chev -= clamp(uRel, -2, 2) * dt * 0.7;
+  if (P.showCur) {
+    const alpha = clamp((Math.abs(uRel) - 0.03) / 0.2, 0, 1);
+    if (alpha > 0.02) {
+      ctx.strokeStyle = `rgba(255,140,0,${alpha})`; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      // kontrollér rækkefølgen: (C1-C0)×(C2-C1) skal pege langs n  (positiv omløbsretning)
+      for (let e = 0; e < 4; e++) {
+        const a = C[e], b = C[(e + 1) % 4];
+        for (let j = 0; j < 2; j++) {
+          const f = (((j / 2 - S.chev) % 1) + 1) % 1;
+          const x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f;
+          let dx = b[0] - a[0], dy = b[1] - a[1]; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+          if (S.U < 0) { dx = -dx; dy = -dy; }
+          chevron(ctx, x, y, dx, dy, 7);
+        }
+      }
+    }
+  }
+  // normal
+  const o = pr([0, 0, 0]), nt = pr([n[0] * 13, 0, n[2] * 13]);
+  drawArrow(ctx, o[0], o[1], nt[0], nt[1], '#7b4bd6', 3, 12);
+  ctx.fillStyle = '#7b4bd6'; ctx.font = 'italic 600 15px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText('n', nt[0] + 6, nt[1]);
+  const bl = pr([16, 15, -11]); ctx.fillStyle = '#2f6fde'; ctx.font = 'italic 600 16px system-ui'; ctx.fillText('B', bl[0], bl[1]);
+  if (S.paused) { ctx.fillStyle = '#d8343f'; ctx.font = '600 14px system-ui'; ctx.textAlign = 'left'; ctx.fillText('Pause', 12, 22); }
+}
+
+/* positiv omløbsretning: hjørnerækkefølgen corner(-1,-1) → (-1,1) → (1,1) → (1,-1).
+   Kant 1: fra -v·ww/2 opad (langs +y), kant 2: langs +v. (+y)×(+v) = ŷ×v = (cosθ,0,sinθ) = n ✓ */
+
+const topGeo = { cx: 0, cy: 0 };
+function drawTop() {
+  const { ctx, w, h } = setupCanvas(topC);
+  ctx.clearRect(0, 0, w, h);
+  const cx = w / 2, cy = h / 2, R = Math.min(w, h) * 0.42, { ww } = dims(), sc = R / 14;
+  topGeo.cx = cx; topGeo.cy = cy;
+  // felt
+  for (let k = -3; k <= 3; k++) {
+    const y = cy + k * R / 3.5;
+    ctx.strokeStyle = 'rgba(47,111,222,0.25)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(cx - R * 1.15, y); ctx.lineTo(cx + R * 1.15, y); ctx.stroke();
+    drawArrow(ctx, cx + R * 0.9, y, cx + R * 1.1, y, 'rgba(47,111,222,0.5)', 1, 7);
+  }
+  ctx.fillStyle = '#e0535c'; ctx.fillRect(4, cy - R, 10, 2 * R);
+  ctx.fillStyle = '#8fa6c9'; ctx.fillRect(w - 14, cy - R, 10, 2 * R);
+  ctx.fillStyle = '#2f6fde'; ctx.font = 'italic 600 15px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+  ctx.fillText('B', cx + R * 0.95, cy - R * 3 / 3.5 - 3);
+  const th = S.th, c = Math.cos(th), s = Math.sin(th);
+  // spolen (set fra siden som et linjestykke)
+  const hx = -s * ww / 2 * sc, hy = c * ww / 2 * sc;
+  ctx.strokeStyle = '#c4662a'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cx - hx, cy - hy); ctx.lineTo(cx + hx, cy + hy); ctx.stroke();
+  ctx.fillStyle = '#555'; ctx.beginPath(); ctx.arc(cx, cy, 4, 0, 7); ctx.fill();
+  // effektiv bredde set fra feltet
+  const bx = cx + R * 0.72;
+  ctx.strokeStyle = 'rgba(224,123,0,0.85)'; ctx.lineWidth = 7; ctx.lineCap = 'butt';
+  ctx.beginPath(); ctx.moveTo(bx, cy - Math.abs(hy)); ctx.lineTo(bx, cy + Math.abs(hy)); ctx.stroke();
+  ctx.setLineDash([3, 3]); ctx.strokeStyle = 'rgba(224,123,0,0.6)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(cx + hx, cy + hy); ctx.lineTo(bx, cy + hy); ctx.moveTo(cx - hx, cy - hy); ctx.lineTo(bx, cy - hy); ctx.stroke(); ctx.setLineDash([]);
+  // normal og vinkel
+  const nl = R * 0.55;
+  drawArrow(ctx, cx, cy, cx + c * nl, cy + s * nl, '#7b4bd6', 3, 11);
+  ctx.fillStyle = '#7b4bd6'; ctx.font = 'italic 600 14px system-ui'; ctx.textBaseline = 'middle';
+  ctx.fillText('n', cx + c * (nl + 12) - 4, cy + s * (nl + 12));
+  const thm = ((th % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+  ctx.strokeStyle = '#444'; ctx.lineWidth = 1.2; ctx.setLineDash([4, 3]);
+  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + nl, cy); ctx.stroke(); ctx.setLineDash([]);
+  ctx.beginPath(); ctx.arc(cx, cy, 26, 0, thm); ctx.stroke();
+  ctx.fillStyle = '#1d2433'; ctx.font = 'italic 14px serif'; ctx.textAlign = 'center';
+  ctx.fillText('θ', cx + 38 * Math.cos(thm / 2), cy + 38 * Math.sin(thm / 2));
+}
+topC.addEventListener('pointerdown', e => {
+  if (P.mode !== 'manual') { document.querySelector('input[name=mode][value=manual]').click(); }
+  topC.setPointerCapture(e.pointerId); topC.dragging = true; manualTarget(e);
+});
+topC.addEventListener('pointermove', e => { if (topC.dragging) manualTarget(e); });
+topC.addEventListener('pointerup', () => { topC.dragging = false; });
+function manualTarget(e) {
+  const r = topC.getBoundingClientRect();
+  const a = Math.atan2(e.clientY - r.top - topGeo.cy, e.clientX - r.left - topGeo.cx);
+  let d = a - S.thT; d = ((d + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+  S.thT += d;
+}
+
+let roT = 0;
+function readouts(dt) {
+  roT += dt; if (roT < 0.1) return; roT = 0;
+  const deg = ((S.th * 180 / Math.PI) % 360 + 360) % 360;
+  $('#oTh').textContent = fmt(deg, 0) + '°';
+  $('#oW').textContent = fmt(S.omega, 2) + ' rad/s';
+  $('#oPhi').textContent = fmtSI(S.phi, 'Wb');
+  $('#oU').textContent = fmtSI(S.U, 'V');
+  const A = P.A * 1e-4, w = 2 * Math.PI * P.f;
+  $('#formula').innerHTML = P.mode === 'auto'
+    ? `<div class="big">U<sub>max</sub> = N · B · A · ω</div>= ${P.N} · ${fmt(P.B, 2)} T · ${fmt(A, 4)} m² · ${fmt(w, 2)} s<sup>−1</sup><br>= <b>${fmtSI(P.N * P.B * A * w, 'V')}</b><div class="note">ω = 2π·f = ${fmt(w, 2)} rad/s</div>`
+    : `<div class="big">U<sub>ind</sub> = N · B · A · ω · sin θ</div>= ${P.N} · ${fmt(P.B, 2)} T · ${fmt(A, 4)} m² · (${fmt(S.omega, 2)} s<sup>−1</sup>) · sin(${fmt(deg, 0)}°)<br>= <b>${fmtSI(P.N * P.B * A * S.omega * Math.sin(S.th), 'V')}</b>`;
+}
+
+function setPaused(p) { S.paused = p; $('#pause').textContent = p ? '▶ Fortsæt' : '⏸ Pause'; }
+$('#pause').addEventListener('click', () => setPaused(!S.paused));
+$('#win').addEventListener('change', e => { gPhi.o.window = gU.o.window = +e.target.value; });
+document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () => {
+  P.mode = r.value; S.thT = S.th;
+  $('#autoCtrls').hidden = P.mode !== 'auto'; $('#manualNote').hidden = P.mode !== 'manual';
+}));
+bindRange('f', v => fmt(v, 1) + ' Hz', v => { P.f = v; });
+bindRange('B', v => fmt(v, 2) + ' T', v => { P.B = v; S.phiPrev = null; });
+bindRange('N', v => String(v), v => { P.N = v; S.phiPrev = null; });
+bindRange('A', v => fmt(v, 0) + ' cm²', v => { P.A = v; S.phiPrev = null; });
+bindCheck('slow', v => { P.slow = v; });
+bindCheck('showCur', v => { P.showCur = v; });
+
+startLoop(dt => {
+  if (!S.paused) physics(dt);
+  drawScene(S.paused ? 0 : dt); drawTop();
+  gPhi.draw(S.t); gU.draw(S.t);
+  readouts(dt);
+});
+</script>
+</body>
+</html>

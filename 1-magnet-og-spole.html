@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1 · Magnet og spole</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a href="index.html">← Oversigt</a>
+  <h1>1 · Magnet og spole</h1>
+  <span class="lvl">Niveau: begynder</span>
+</header>
+<main>
+<div class="layout">
+  <div>
+    <div class="card">
+      <canvas id="scene" class="scene"></canvas>
+      <p class="hint">Tag fat i magneten og træk den op og ned gennem spolen. Amperemeteret viser den inducerede strøm.</p>
+    </div>
+    <div class="card">
+      <div class="graph-head">
+        <button id="pause">⏸ Pause</button>
+        <button id="clear">Ryd grafer</button>
+        <span class="grow"></span>
+        <label>Tidsakse
+          <select id="win">
+            <option value="0.5">0,5 s</option><option value="1">1 s</option><option value="2">2 s</option>
+            <option value="5" selected>5 s</option><option value="10">10 s</option>
+          </select></label>
+      </div>
+      <canvas id="gPhi" class="graph"></canvas>
+      <canvas id="gU" class="graph"></canvas>
+      <p class="hint">Hold musen over en graf for at aflæse værdier. Brug <b>Pause</b> for at fryse graferne.</p>
+    </div>
+  </div>
+
+  <aside class="card controls">
+    <h3>Bevægelse</h3>
+    <div class="seg">
+      <label><input type="radio" name="mode" value="drag" checked>Træk</label>
+      <label><input type="radio" name="mode" value="osc">Svingning</label>
+      <label><input type="radio" name="mode" value="drop">Fald</label>
+    </div>
+    <div id="oscCtrls" hidden>
+      <div class="ctrl"><div class="row"><label for="amp">Amplitude</label><output id="ampOut"></output></div>
+        <input type="range" id="amp" min="0.02" max="0.10" step="0.005" value="0.06"></div>
+      <div class="ctrl"><div class="row"><label for="freq">Frekvens</label><output id="freqOut"></output></div>
+        <input type="range" id="freq" min="0.2" max="3" step="0.1" value="1"></div>
+    </div>
+    <div id="dropCtrls" hidden>
+      <div class="btnrow"><button id="dropBtn" class="primary">Slip magneten</button></div>
+      <p class="note">Magneten falder frit gennem spolen. Graferne fryses automatisk, når den lander.</p>
+    </div>
+    <div class="ctrl"><div class="row"><label for="slow">Gengivelse</label>
+      <select id="slow">
+        <option value="1">Normal hastighed</option>
+        <option value="0.1" selected>Langsom (×0,1)</option>
+        <option value="0.02">Ekstra langsom (×0,02)</option>
+      </select></div></div>
+
+    <h3>Magnet</h3>
+    <div class="ctrl"><div class="row"><label for="m">Magnetens styrke</label><output id="mOut"></output></div>
+      <input type="range" id="m" min="0.2" max="3" step="0.1" value="1"></div>
+    <div class="btnrow"><button id="flip">⇅ Vend magneten</button></div>
+
+    <h3>Spole og kredsløb</h3>
+    <div class="ctrl"><div class="row"><label for="N">Antal vindinger N</label>
+      <select id="N"><option>50</option><option>100</option><option selected>200</option><option>400</option></select></div></div>
+    <div class="ctrl"><div class="row"><label for="r">Spolens radius</label><output id="rOut"></output></div>
+      <input type="range" id="r" min="0.02" max="0.05" step="0.001" value="0.035"></div>
+    <div class="ctrl"><div class="row"><label for="R">Samlet modstand R</label><output id="ROut"></output></div>
+      <input type="range" id="R" min="1" max="100" step="1" value="10"></div>
+    <div class="ctrl"><div class="row"><label for="range">Amperemeterets måleområde</label>
+      <select id="range"><option value="0.0001">±0,1 mA</option><option value="0.001">±1 mA</option><option value="0.01" selected>±10 mA</option><option value="0.1">±100 mA</option></select></div></div>
+
+    <h3>Vis</h3>
+    <label class="check"><input type="checkbox" id="showField" checked> Magnetens feltlinjer</label>
+    <label class="check"><input type="checkbox" id="showCurrent" checked> Strømmens retning i spolen</label>
+    <label class="check"><input type="checkbox" id="showBind"> Det inducerede felt B<sub>ind</sub> (Lenz)</label>
+
+    <h3>Målinger</h3>
+    <dl class="readout">
+      <dt>Magnetens fart v</dt><dd id="oV">–</dd>
+      <dt>Samlet flux N·Φ<sub>B</sub></dt><dd id="oPhi">–</dd>
+      <dt>Induceret spænding U<sub>ind</sub></dt><dd id="oU">–</dd>
+      <dt>Strøm I = U<sub>ind</sub>/R</dt><dd id="oI">–</dd>
+      <dt>Største |U<sub>ind</sub>|</dt><dd id="oMax">–</dd>
+    </dl>
+    <div class="btnrow"><button id="resetMax">Nulstil største |U|</button></div>
+    <p class="note">Fortegn: positiv retning for Φ<sub>B</sub> er <b>opad</b>. Så er positiv omløbsretning <b>mod uret set ovenfra</b> (højrehåndsreglen).</p>
+  </aside>
+</div>
+
+<section class="card tasks">
+  <h2>Undersøg</h2>
+  <ol>
+    <li>Bevæg magneten ned i spolen og op igen. Hvad sker der med viseren? Hvornår er strømmen positiv, og hvornår er den negativ?</li>
+    <li>Hold magneten stille – både uden for og inde i spolen. Hvad viser amperemeteret? Gør det en forskel, hvor stærk magneten er?
+      <details><summary>Tip</summary>Der induceres kun en spænding, når den magnetiske flux gennem spolen <i>ændrer</i> sig.</details></li>
+    <li>Bevæg magneten langsomt og derefter hurtigt. Hvordan afhænger U<sub>ind</sub> af farten?</li>
+    <li>Vælg <b>Svingning</b>. Nulstil „Største |U|“ og aflæs værdien for N = 50, 100, 200 og 400. Hvordan afhænger U<sub>ind</sub> af antallet af vindinger?</li>
+    <li>Ændr modstanden R (stadig med svingning). Hvad sker der med U<sub>ind</sub>, og hvad sker der med I? Passer det med, at I er omvendt proportional med R?</li>
+    <li>Tryk på <b>Vend magneten</b>. Hvad sker der med grafen for U<sub>ind</sub>?</li>
+    <li>Sammenlign graferne: Hvor er U<sub>ind</sub> størst – når N·Φ<sub>B</sub> er størst, eller når N·Φ<sub>B</sub> ændrer sig hurtigst? Forklar med formlen U<sub>ind</sub> = −dΦ<sub>B</sub>/dt.</li>
+    <li>Vælg <b>Fald</b> og slip magneten. Hvorfor har de to toppe på U-grafen modsat fortegn? Hvorfor er den anden top højere og smallere end den første?
+      <details><summary>Tip</summary>Magneten falder hurtigere, når den forlader spolen, end når den kommer ind i den.</details></li>
+    <li>Slå <b>B<sub>ind</sub></b> til. Undersøg, om det inducerede felt altid modvirker ændringen i fluxen (Lenz' lov). Frastøder eller tiltrækker spolen magneten, når den nærmer sig?</li>
+  </ol>
+</section>
+</main>
+
+<script src="common.js"></script>
+<script>
+'use strict';
+const MU0 = 4e-7 * Math.PI, G = 9.82;
+const MAG_L = 0.05, MAG_W = 0.016, COIL_L = 0.08, K = 60;
+const VIEW_H = 0.36, Z_MIN = -0.125, Z_MAX = 0.13;
+
+const P = { m: 1, N: 200, r: 0.035, R: 10, range: 0.01, amp: 0.06, freq: 1, slow: 0.1, showField: true, showCurrent: true, showBind: false };
+const S = { t: 0, z: 0.11, zT: 0.11, v: 0, vel: 0, mode: 'drag', pol: 1, phase: 0, phiPrev: null, phi: 0, U: 0, I: 0,
+            needle: 0, chev: 0, paused: false, maxU: 0, lastSample: -1, landed: true, landT: 0, autoPaused: false,
+            dragging: false, grab: 0, geo: null };
+
+const cursor = { t: null };
+const gPhi = new RollingGraph($('#gPhi'), { label: 'Samlet flux N·Φ_{B}', unit: 'Wb', color: '#2f6fde', minScale: 1e-5, cursor });
+const gU = new RollingGraph($('#gU'), { label: 'Induceret spænding U_{ind}', unit: 'V', color: '#d8343f', minScale: 1e-3, cursor });
+
+/* ---- Fysik ----
+   Magneten modelleres som to magnetiske poler (±q) i hver ende. Fluxen af B gennem en cirkulær
+   vinding med radius r i højden zl er da  Φ = μ0·q/2 · [ g(zl − zS) − g(zl − zN) ],  g(d) = d/√(d²+r²).
+   Spolen består af K lag fordelt over spolens længde; hvert lag repræsenterer N/K vindinger. */
+function g(d, r) { return d / Math.sqrt(d * d + r * r); }
+function flux(z) {
+  const q = P.m / MAG_L;
+  const zN = z + S.pol * MAG_L / 2, zS = z - S.pol * MAG_L / 2;
+  let s = 0;
+  for (let k = 0; k < K; k++) {
+    const zl = -COIL_L / 2 + COIL_L * (k + 0.5) / K;
+    s += g(zl - zS, P.r) - g(zl - zN, P.r);
+  }
+  return MU0 * q / 2 * s * P.N / K;
+}
+
+function physics(dtReal) {
+  const scale = S.mode === 'drag' ? 1 : P.slow;   // langsom gengivelse gælder kun Svingning og Fald
+  const n = 30, h = dtReal * scale / n;
+  if (!(h > 0)) return;
+  for (let i = 0; i < n; i++) {
+    S.t += h;
+    const zOld = S.z;
+    if (S.mode === 'drag') {
+      S.z += (S.zT - S.z) * (1 - Math.exp(-h * 18));
+    } else if (S.mode === 'osc') {
+      S.phase += 2 * Math.PI * P.freq * h;
+      S.z = P.amp * Math.sin(S.phase);
+    } else if (S.mode === 'drop') {
+      if (!S.landed) {
+        S.v -= G * h; S.z += S.v * h;
+        if (S.z <= Z_MIN) { S.z = Z_MIN; S.v = 0; S.landed = true; S.landT = S.t; }
+      } else if (!S.autoPaused && S.t - S.landT > 0.12) {
+        S.autoPaused = true; setPaused(true);
+      }
+    }
+    S.vel = (S.z - zOld) / h;
+    const phi = flux(S.z);
+    S.U = S.phiPrev === null ? 0 : -(phi - S.phiPrev) / h;
+    S.phiPrev = phi; S.phi = phi;
+    S.I = S.U / P.R;
+    S.maxU = Math.max(S.maxU, Math.abs(S.U));
+    if (S.t - S.lastSample >= gU.o.window / 1500) {
+      gPhi.push(S.t, phi); gU.push(S.t, S.U); S.lastSample = S.t;
+    }
+    if (S.paused) break;
+  }
+  sanitize();
+}
+
+/* Sikkerhedsnet: hvis en værdi nogensinde bliver NaN/uendelig, nulstilles den i stedet for at „hænge fast“ */
+function sanitize() {
+  if (!isFinite(S.z)) { S.z = 0; S.zT = 0; S.phase = 0; }
+  if (!isFinite(S.phase)) S.phase = 0;
+  if (!isFinite(S.v)) S.v = 0;
+  if (!isFinite(S.vel)) S.vel = 0;
+  if (!isFinite(S.phi) || !isFinite(S.U) || !isFinite(S.I)) { S.U = 0; S.I = 0; S.phiPrev = null; }
+  if (!isFinite(S.maxU)) S.maxU = 0;
+  if (!isFinite(S.needle)) S.needle = 0;
+  if (!isFinite(S.chev)) S.chev = 0;
+}
+
+/* ---- Tegning ---- */
+const scene = $('#scene');
+function drawScene(dt) {
+  const { ctx, w, h } = setupCanvas(scene);
+  ctx.clearRect(0, 0, w, h);
+  const s = h / VIEW_H;
+  const gx = w - 115, gy = h * 0.5;
+  const cx = Math.min(w * 0.36, gx - 230), cy = h * 0.5;
+  S.geo = { cx, cy, s };
+  const X = x => cx + x * s, Y = z => cy - z * s;
+
+  // bord
+  const tableY = Y(Z_MIN - MAG_L / 2);
+  ctx.fillStyle = '#eceff4'; ctx.fillRect(0, tableY, w, h - tableY);
+  ctx.strokeStyle = '#c5cbd8'; ctx.beginPath(); ctx.moveTo(0, tableY); ctx.lineTo(w, tableY); ctx.stroke();
+
+  if (P.showField) {
+    drawDipoleField(ctx, (x, z) => [X(x), Y(z)], S.z + S.pol * MAG_L / 2, S.z - S.pol * MAG_L / 2, { r0: 0.003, bounds: 0.5, n: 16 });
+  }
+
+  const rx = P.r * s, ry = rx * 0.3;
+  const nDraw = { 50: 6, 100: 9, 200: 13, 400: 18 }[P.N];
+  const ys = [];
+  for (let i = 0; i < nDraw; i++) ys.push(Y(COIL_L / 2 - COIL_L * (i + 0.5) / nDraw));
+
+  // ledninger til amperemeter
+  const tx = gx - 90;
+  ctx.strokeStyle = '#555'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(cx + rx, ys[0]); ctx.lineTo(tx - 12, ys[0]); ctx.lineTo(tx - 12, gy - 15); ctx.lineTo(tx, gy - 15); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx + rx, ys[ys.length - 1]); ctx.lineTo(tx - 24, ys[ys.length - 1]); ctx.lineTo(tx - 24, gy + 15); ctx.lineTo(tx, gy + 15); ctx.stroke();
+
+  // bageste halvdel af vindingerne
+  ctx.lineWidth = 3.5; ctx.strokeStyle = '#9a4f1c';
+  for (const y of ys) { ctx.beginPath(); ctx.ellipse(cx, y, rx, ry, 0, Math.PI, 2 * Math.PI); ctx.stroke(); }
+
+  // magnet
+  drawBarMagnet(ctx, cx, Y(S.z), MAG_W * s, MAG_L * s, S.pol === 1);
+
+  // forreste halvdel
+  ctx.lineWidth = 4; ctx.strokeStyle = '#d07a35';
+  for (const y of ys) { ctx.beginPath(); ctx.ellipse(cx, y, rx, ry, 0, 0, Math.PI); ctx.stroke(); }
+
+  // strømretning
+  const iRel = S.I / P.range;
+  // pilene vises tydeligt allerede ved små strømme (fra ca. 0,5 % af måleområdet)
+  const ai = Math.abs(iRel);
+  S.chev -= Math.sign(iRel) * Math.min(0.25 + ai * 3, 2) * dt * (ai > 0.005 ? 1 : 0);
+  if (!isFinite(S.chev)) S.chev = 0;
+  if (P.showCurrent) {
+    const a = ai < 0.005 ? 0 : clamp(0.45 + ai * 5, 0, 1);
+    const every = ys.length > 9 ? 2 : 1;
+    ys.forEach((y, i) => { if (i % every === 0) drawCurrentChevrons(ctx, cx, y, rx, ry, Math.sign(S.I), S.chev, a); });
+  }
+
+  // induceret felt
+  if (P.showBind) {
+    const L = clamp(iRel, -1.2, 1.2) * 70, bx = cx - rx - 38;
+    ctx.strokeStyle = 'rgba(31,157,85,0.25)'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(bx, cy - 75); ctx.lineTo(bx, cy + 75); ctx.stroke(); ctx.setLineDash([]);
+    if (Math.abs(L) > 3) drawArrow(ctx, bx, cy + L / 2, bx, cy - L / 2, '#1f9d55', 4, 12);
+    ctx.fillStyle = '#1f9d55'; ctx.font = '600 13px system-ui'; ctx.textBaseline = 'middle';
+    drawRich(ctx, 'B_{ind}', bx - 10, cy, 'right');
+  }
+
+  // fartpil
+  if (Math.abs(S.vel) > 0.02) {
+    const L = clamp(S.vel * 60, -60, 60), mx = cx + MAG_W * s / 2 + 16, my = Y(S.z);
+    drawArrow(ctx, mx, my + L / 2, mx, my - L / 2, '#7b4bd6', 2.5, 9);
+    ctx.fillStyle = '#7b4bd6'; ctx.font = 'italic 600 13px system-ui'; ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left'; ctx.fillText('v', mx + 6, my);
+  }
+
+  drawGalvo(ctx, gx, gy, dt);
+
+  // forklaring
+  ctx.fillStyle = '#5b6478'; ctx.font = '12px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.fillText(`Spole: N = ${P.N} vindinger, radius ${fmt(P.r * 100, 1)} cm`, 12, 20);
+  if (S.paused) { ctx.fillStyle = '#d8343f'; ctx.font = '600 14px system-ui'; ctx.fillText('Pause', 12, 40); }
+}
+
+function drawGalvo(ctx, gx, gy, dt) {
+  const target = S.I / P.range;
+  S.needle += (target - S.needle) * (1 - Math.exp(-dt / 0.035));
+  if (!isFinite(S.needle)) S.needle = 0;
+  ctx.fillStyle = '#e9ebef'; ctx.strokeStyle = '#666'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.roundRect(gx - 90, gy - 80, 180, 160, 12); ctx.fill(); ctx.stroke();
+  const px = gx, py = gy + 45, R = 100, span = 0.9;
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.moveTo(px, py); ctx.arc(px, py, R, -Math.PI / 2 - span - 0.06, -Math.PI / 2 + span + 0.06); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#333'; ctx.lineWidth = 1; ctx.fillStyle = '#333';
+  ctx.font = '10px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (let k = -10; k <= 10; k++) {
+    const a = -Math.PI / 2 + k / 10 * span, big = k % 5 === 0;
+    const r1 = big ? 82 : 87;
+    ctx.beginPath(); ctx.moveTo(px + Math.cos(a) * r1, py + Math.sin(a) * r1); ctx.lineTo(px + Math.cos(a) * 94, py + Math.sin(a) * 94); ctx.stroke();
+    if (big) ctx.fillText(fmtNum(k / 10 * P.range * 1000), px + Math.cos(a) * 72, py + Math.sin(a) * 72);
+  }
+  const a = -Math.PI / 2 + clamp(S.needle, -1.08, 1.08) * span;
+  ctx.strokeStyle = '#d8343f'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + Math.cos(a) * 92, py + Math.sin(a) * 92); ctx.stroke();
+  ctx.fillStyle = '#333'; ctx.beginPath(); ctx.arc(px, py, 5, 0, 7); ctx.fill();
+  ctx.font = '600 12px system-ui'; ctx.fillText('mA', px, py - 30);
+  // klemmer
+  for (const yy of [gy - 15, gy + 15]) { ctx.fillStyle = '#333'; ctx.beginPath(); ctx.arc(gx - 90, yy, 4, 0, 7); ctx.fill(); }
+  ctx.fillStyle = '#5b6478'; ctx.font = '11px system-ui';
+  ctx.fillText('Amperemeter', gx, gy + 95);
+}
+
+/* ---- Brugerinput ---- */
+function pointerInfo(e) {
+  const r = scene.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, g = S.geo;
+  const z = (g.cy - y) / g.s;
+  const onMag = Math.abs(x - g.cx) < MAG_W * g.s / 2 + 20 && Math.abs(z - S.z) < MAG_L / 2 + 0.01;
+  return { z, onMag };
+}
+scene.addEventListener('pointerdown', e => {
+  if (!S.geo) return;
+  const { z, onMag } = pointerInfo(e);
+  if (S.paused) setPaused(false);
+  if (S.mode !== 'drag') setMode('drag');
+  S.dragging = true; S.grab = onMag ? S.z - z : 0;
+  S.zT = clamp(z + S.grab, Z_MIN, Z_MAX);
+  scene.setPointerCapture(e.pointerId);
+});
+scene.addEventListener('pointermove', e => {
+  if (!S.geo) return;
+  const { z, onMag } = pointerInfo(e);
+  scene.style.cursor = S.dragging ? 'grabbing' : onMag ? 'grab' : 'default';
+  if (S.dragging) S.zT = clamp(z + S.grab, Z_MIN, Z_MAX);
+});
+const endDrag = () => { S.dragging = false; };
+scene.addEventListener('pointerup', endDrag); scene.addEventListener('pointercancel', endDrag);
+
+function setPaused(p) { S.paused = p; $('#pause').textContent = p ? '▶ Fortsæt' : '⏸ Pause'; }
+function setWindow(w) { $('#win').value = String(w); gPhi.o.window = gU.o.window = +w; }
+function resetGraphs() { gPhi.clear(); gU.clear(); S.lastSample = -1; }
+function drop() {
+  S.z = 0.12; S.v = 0; S.landed = false; S.autoPaused = false; S.phiPrev = null; S.maxU = 0;
+  resetGraphs(); setWindow(0.5); setPaused(false);
+}
+function setMode(m) {
+  S.mode = m; S.phiPrev = null;
+  document.querySelector(`input[name=mode][value=${m}]`).checked = true;
+  $('#oscCtrls').hidden = m !== 'osc'; $('#dropCtrls').hidden = m !== 'drop';
+  sanitize();
+  if (m === 'osc') { S.phase = Math.asin(clamp(S.z / P.amp, -1, 1)) || 0; if (+$('#win').value < 2) setWindow(5); }
+  if (m === 'drag') { S.zT = S.z; if (+$('#win').value < 2) setWindow(5); }
+  if (m === 'drop') drop();
+  setPaused(false);
+}
+document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () => setMode(r.value)));
+$('#dropBtn').addEventListener('click', drop);
+$('#pause').addEventListener('click', () => setPaused(!S.paused));
+$('#clear').addEventListener('click', resetGraphs);
+$('#win').addEventListener('change', e => setWindow(e.target.value));
+$('#flip').addEventListener('click', () => { S.pol = -S.pol; S.phiPrev = null; });
+$('#resetMax').addEventListener('click', () => { S.maxU = 0; });
+
+bindRange('amp', v => fmt(v * 100, 1) + ' cm', v => { P.amp = v; });
+bindRange('freq', v => fmt(v, 1) + ' Hz', v => { P.freq = v; });
+bindRange('m', v => fmt(v, 1) + ' A·m²', v => { P.m = v; S.phiPrev = null; });
+bindRange('r', v => fmt(v * 100, 1) + ' cm', v => { P.r = v; S.phiPrev = null; });
+bindRange('R', v => fmt(v, 0) + ' Ω', v => { P.R = v; });
+bindSelect('N', v => { P.N = +v; S.phiPrev = null; });
+bindSelect('range', v => { P.range = +v; });
+bindSelect('slow', v => { P.slow = +v; });
+bindCheck('showField', v => { P.showField = v; });
+bindCheck('showCurrent', v => { P.showCurrent = v; });
+bindCheck('showBind', v => { P.showBind = v; });
+
+let roTimer = 0;
+function updateReadout(dt) {
+  roTimer += dt; if (roTimer < 0.1) return; roTimer = 0;
+  $('#oV').textContent = fmt(Math.abs(S.vel), 2) + ' m/s';
+  $('#oPhi').textContent = fmtSI(S.phi, 'Wb');
+  $('#oU').textContent = fmtSI(S.U, 'V');
+  $('#oI').textContent = fmtSI(S.I, 'A');
+  $('#oMax').textContent = fmtSI(S.maxU, 'V');
+}
+
+startLoop(dt => {
+  if (!S.paused) physics(dt);
+  drawScene(S.paused ? 0 : dt);
+  gPhi.draw(S.t); gU.draw(S.t);
+  updateReadout(dt);
+});
+</script>
+</body>
+</html>

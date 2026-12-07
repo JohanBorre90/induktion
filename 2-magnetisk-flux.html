@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2 · Magnetisk flux</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a href="index.html">← Oversigt</a>
+  <h1>2 · Magnetisk flux Φ<sub>B</sub> = B · A · cos θ</h1>
+  <span class="lvl">Niveau: begynder</span>
+</header>
+<main>
+<div class="layout">
+  <div>
+    <div class="card">
+      <canvas id="scene" class="scene short"></canvas>
+      <p class="hint">Træk i billedet for at se fladen fra en anden vinkel. Feltlinjer, der går gennem fladen, er fremhævet.</p>
+    </div>
+    <div class="two" style="margin-top:16px">
+      <div class="card">
+        <h2>Set langs feltlinjerne (ovenfra)</h2>
+        <canvas id="top" class="small"></canvas>
+        <p class="hint">Fra feltets synsvinkel ser fladen kun ud til at have arealet A·cos θ.</p>
+      </div>
+      <div class="card">
+        <h2>Fluxen som funktion af vinklen</h2>
+        <canvas id="plot" class="small"></canvas>
+        <p class="hint">Kurven viser Φ<sub>B</sub>(θ) for de valgte værdier af B og A. Prikken er den nuværende vinkel.</p>
+      </div>
+    </div>
+  </div>
+
+  <aside class="card controls">
+    <h3>Indstillinger</h3>
+    <div class="ctrl"><div class="row"><label for="B">Magnetisk fluxtæthed B</label><output id="BOut"></output></div>
+      <input type="range" id="B" min="0" max="1" step="0.01" value="0.5"></div>
+    <div class="ctrl"><div class="row"><label for="A">Areal A</label><output id="AOut"></output></div>
+      <input type="range" id="A" min="20" max="300" step="5" value="100"></div>
+    <div class="ctrl"><div class="row"><label for="th">Vinkel θ mellem normal og felt</label><output id="thOut"></output></div>
+      <input type="range" id="th" min="0" max="180" step="1" value="30"></div>
+    <div class="btnrow">
+      <button data-th="0">θ = 0°</button><button data-th="60">θ = 60°</button><button data-th="90">θ = 90°</button><button data-th="180">θ = 180°</button>
+    </div>
+    <h3>Vis</h3>
+    <label class="check"><input type="checkbox" id="showN" checked> Normalvektor og vinkel θ</label>
+    <label class="check"><input type="checkbox" id="showAll" checked> Feltlinjer uden om fladen</label>
+
+    <h3>Resultat</h3>
+    <div class="formula" id="formula"></div>
+    <dl class="readout">
+      <dt>Feltlinjer gennem fladen</dt><dd id="count">–</dd>
+      <dt>Effektivt areal A·cos θ</dt><dd id="aeff">–</dd>
+    </dl>
+    <p class="note">Antallet af feltlinjer, der går gennem fladen, er (cirka) proportionalt med fluxen. Linjer, der går gennem fladen „bagfra“ (θ &gt; 90°), tælles negativt.</p>
+    <p class="note">Enhed: [Φ<sub>B</sub>] = T·m² = Wb (weber).</p>
+  </aside>
+</div>
+
+<section class="card tasks">
+  <h2>Undersøg</h2>
+  <ol>
+    <li>Sæt θ = 0°. Fordobl B. Hvad sker der med antallet af feltlinjer gennem fladen og med Φ<sub>B</sub>?</li>
+    <li>Fordobl arealet A (stadig θ = 0°). Hvad sker der med Φ<sub>B</sub>?</li>
+    <li>Drej fladen fra θ = 0° til θ = 180°. Hvornår er fluxen størst? Hvornår er den 0? Hvornår er den negativ, og hvad betyder det?</li>
+    <li>Ved hvilken vinkel er fluxen halvt så stor som ved θ = 0°? Passer det med cos θ?</li>
+    <li>Kig på billedet „set langs feltlinjerne“. Forklar med dine egne ord, hvorfor der står cos θ i formlen Φ<sub>B</sub> = B·A·cos θ.</li>
+    <li>Beregn fluxen i hånden for B = 0,80 T, A = 150 cm² og θ = 40°. Tjek dit resultat i simulationen. (Husk at omregne cm² til m².)</li>
+    <li>Tænk frem: I hvilke af disse situationer vil der blive induceret en spænding i en spole, der omslutter fladen – (a) B ændres, (b) A ændres, (c) θ ændres, (d) intet ændres?</li>
+  </ol>
+</section>
+</main>
+
+<script src="common.js"></script>
+<script>
+'use strict';
+const P = { B: 0.5, A: 100, th: 30, showN: true, showAll: true };
+const W = 12, H = 11;            // feltområdets halve bredde og højde (cm)
+const DENS = 0.4;              // feltlinjer pr. cm² ved B = 1 T
+const cam = new Camera(-0.55, 0.32);
+const scene = $('#scene'), topC = $('#top'), plotC = $('#plot');
+cam.attachDrag(scene);
+let thShown = 30;                // vist vinkel (glidende overgang ved knaptryk)
+
+function lines() {
+  const M = Math.round(P.B * DENS * 4 * W * W), out = [];
+  for (let i = 1; i <= M; i++) out.push([-W + 2 * W * halton(i, 2), -W + 2 * W * halton(i, 3)]);
+  return out;
+}
+function geom() {
+  const th = thShown * Math.PI / 180, r = Math.sqrt(P.A / Math.PI);
+  const c = Math.cos(th), s = Math.sin(th);
+  return { th, r, c, s, n: [0, c, s], v: [0, -s, c] };
+}
+/* skæringspunkt mellem lodret feltlinje (x,z) og fladens plan, eller null */
+function pierce(x, z, G) {
+  if (Math.abs(G.c) < 1e-6) return null;
+  const y0 = -G.s * z / G.c;
+  return (x * x + y0 * y0 + z * z <= G.r * G.r) ? y0 : null;
+}
+
+function drawScene() {
+  const { ctx, w, h } = setupCanvas(scene);
+  ctx.clearRect(0, 0, w, h);
+  cam.CX = w / 2; cam.CY = h / 2 + 10; cam.SC = Math.min(w / 32, h / 27);
+  const pr = p => cam.project(p);
+  const G = geom(), L = lines();
+  const blue = '#2f6fde';
+
+  const seg = (a, b, col, wdt) => { const p = pr(a), q = pr(b); ctx.strokeStyle = col; ctx.lineWidth = wdt; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); };
+  const arrowTip = (x, z, col) => { const p = pr([x, H - 2.2, z]), q = pr([x, H, z]); drawArrow(ctx, p[0], p[1], q[0], q[1], col, 1.5, 8); };
+
+  // 1) feltlinjer, der ikke rammer fladen
+  const hits = [];
+  for (const [x, z] of L) {
+    const y0 = pierce(x, z, G);
+    if (y0 === null) {
+      if (P.showAll) { seg([x, -H, z], [x, H - 2, z], 'rgba(47,111,222,0.22)', 1.2); arrowTip(x, z, 'rgba(47,111,222,0.35)'); }
+    } else hits.push([x, z, y0]);
+  }
+  // 2) nederste del af linjer gennem fladen
+  for (const [x, z, y0] of hits) seg([x, -H, z], [x, y0, z], blue, 2);
+
+  // 3) fladen
+  const ring = [];
+  for (let i = 0; i <= 72; i++) {
+    const t = i / 72 * 2 * Math.PI;
+    ring.push(pr([G.r * Math.cos(t), G.r * Math.sin(t) * G.v[1], G.r * Math.sin(t) * G.v[2]]));
+  }
+  ctx.beginPath(); ring.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath();
+  ctx.fillStyle = G.c >= 0 ? 'rgba(255,170,60,0.38)' : 'rgba(200,120,220,0.38)'; ctx.fill();
+  ctx.strokeStyle = '#c86a10'; ctx.lineWidth = 3; ctx.stroke();
+
+  // drejeakse
+  ctx.setLineDash([6, 5]); seg([-G.r - 3, 0, 0], [G.r + 3, 0, 0], '#888', 1.2); ctx.setLineDash([]);
+
+  // 4) øverste del af linjer gennem fladen
+  for (const [x, z, y0] of hits) {
+    seg([x, y0, z], [x, H - 2, z], blue, 2); arrowTip(x, z, blue);
+    const p = pr([x, y0, z]); ctx.fillStyle = '#1d3f8f'; ctx.beginPath(); ctx.arc(p[0], p[1], 2.6, 0, 7); ctx.fill();
+  }
+
+  // 5) normal og vinkel
+  if (P.showN) {
+    const o = pr([0, 0, 0]), nt = pr([0, 8 * G.c, 8 * G.s]);
+    ctx.setLineDash([4, 4]); seg([0, 0, 0], [0, 8.5, 0], '#444', 1.2); ctx.setLineDash([]);
+    drawArrow(ctx, o[0], o[1], nt[0], nt[1], '#7b4bd6', 3, 12);
+    ctx.fillStyle = '#7b4bd6'; ctx.font = 'italic 600 15px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText('n', nt[0] + 6, nt[1]);
+    if (G.th > 0.02) {
+      ctx.strokeStyle = '#444'; ctx.lineWidth = 1.5; ctx.beginPath();
+      for (let i = 0; i <= 30; i++) { const t = i / 30 * G.th, p = pr([0, 4 * Math.cos(t), 4 * Math.sin(t)]); i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); }
+      ctx.stroke();
+      const m = pr([0, 5.3 * Math.cos(G.th / 2), 5.3 * Math.sin(G.th / 2)]);
+      ctx.fillStyle = '#1d2433'; ctx.font = 'italic 15px serif'; ctx.textAlign = 'center'; ctx.fillText('θ', m[0], m[1]);
+    }
+  }
+  // labels
+  ctx.fillStyle = blue; ctx.font = 'italic 600 16px system-ui'; ctx.textAlign = 'left';
+  const bl = pr([W, H - 1, -W]); ctx.fillText('B', bl[0] + 8, bl[1]);
+  ctx.fillStyle = '#c86a10'; ctx.font = 'italic 600 15px system-ui';
+  const al = pr([G.r * 0.95, 0, 0]); ctx.fillText('A', al[0] + 8, al[1] + 12);
+}
+
+function drawTop() {
+  const { ctx, w, h } = setupCanvas(topC);
+  ctx.clearRect(0, 0, w, h);
+  const sc = Math.min(w, h) / (2 * W + 1), cx = w / 2, cy = h / 2;
+  const G = geom(), L = lines();
+  ctx.strokeStyle = '#dde2ec'; ctx.strokeRect(cx - W * sc, cy - W * sc, 2 * W * sc, 2 * W * sc);
+  // projiceret flade (ellipse med halvakser r og r|cos θ|)
+  ctx.beginPath(); ctx.ellipse(cx, cy, G.r * sc, Math.max(0.5, G.r * Math.abs(G.c) * sc), 0, 0, 2 * Math.PI);
+  ctx.fillStyle = G.c >= 0 ? 'rgba(255,170,60,0.38)' : 'rgba(200,120,220,0.38)'; ctx.fill();
+  ctx.strokeStyle = '#c86a10'; ctx.lineWidth = 2; ctx.stroke();
+  // feltlinjer som prikker (feltet peger op mod beskueren)
+  for (const [x, z] of L) {
+    const inside = pierce(x, z, G) !== null;
+    ctx.fillStyle = inside ? '#2f6fde' : 'rgba(47,111,222,0.3)';
+    ctx.beginPath(); ctx.arc(cx + x * sc, cy + z * sc, inside ? 3.2 : 2.2, 0, 7); ctx.fill();
+  }
+  ctx.fillStyle = '#5b6478'; ctx.font = '12px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  ctx.fillText('• = feltlinje (peger ud mod dig)', 6, 4);
+  ctx.textAlign = 'right'; ctx.fillStyle = '#c86a10'; ctx.font = '600 12px system-ui';
+  drawRich(ctx, `A·cos θ = ${fmt(P.A * G.c, 0)} cm²`, w - 6, h - 16, 'right');
+}
+
+function drawPlot() {
+  const { ctx, w, h } = setupCanvas(plotC);
+  ctx.clearRect(0, 0, w, h);
+  const L = 50, R = 12, T = 14, B = 26, pw = w - L - R, ph = h - T - B;
+  const PMAX = 0.03; // Wb (1 T · 300 cm²)
+  const X = d => L + d / 180 * pw, Y = v => T + ph / 2 - v / PMAX * ph / 2;
+  ctx.strokeStyle = '#c5cbd8'; ctx.strokeRect(L, T, pw, ph);
+  ctx.font = '11px system-ui'; ctx.fillStyle = '#5b6478';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (let d = 0; d <= 180; d += 30) { ctx.strokeStyle = '#eef0f5'; ctx.beginPath(); ctx.moveTo(X(d), T); ctx.lineTo(X(d), T + ph); ctx.stroke(); ctx.fillText(d + '°', X(d), T + ph + 4); }
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (const v of [-30, -15, 0, 15, 30]) { ctx.strokeStyle = v ? '#eef0f5' : '#9aa3b5'; ctx.beginPath(); ctx.moveTo(L, Y(v / 1000)); ctx.lineTo(L + pw, Y(v / 1000)); ctx.stroke(); ctx.fillText(v, L - 5, Y(v / 1000)); }
+  ctx.save(); ctx.translate(12, T + ph / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.font = '600 12px system-ui'; ctx.fillStyle = '#d8343f';
+  drawRich(ctx, 'Φ_{B} (mWb)', 0, 0, 'center'); ctx.restore();
+  const A = P.A * 1e-4;
+  ctx.strokeStyle = '#d8343f'; ctx.lineWidth = 2; ctx.beginPath();
+  for (let d = 0; d <= 180; d += 2) { const y = Y(P.B * A * Math.cos(d * Math.PI / 180)); d ? ctx.lineTo(X(d), y) : ctx.moveTo(X(d), y); }
+  ctx.stroke();
+  const phi = P.B * A * Math.cos(thShown * Math.PI / 180);
+  ctx.fillStyle = '#1d2433'; ctx.beginPath(); ctx.arc(X(thShown), Y(phi), 5, 0, 7); ctx.fill();
+}
+
+function updateText() {
+  const A = P.A * 1e-4, th = thShown * Math.PI / 180, phi = P.B * A * Math.cos(th);
+  $('#formula').innerHTML =
+    `<div class="big">Φ<sub>B</sub> = B · A · cos θ</div>` +
+    `= ${fmt(P.B, 2)} T · ${fmt(A, 4)} m² · cos(${fmt(thShown, 0)}°)<br>` +
+    `= <b>${fmtSI(phi, 'Wb')}</b>`;
+  const G = geom(); let n = 0;
+  for (const [x, z] of lines()) if (pierce(x, z, G) !== null) n++;
+  $('#count').textContent = (G.c < 0 && n ? '−' : '') + n;
+  $('#aeff').textContent = fmt(P.A * Math.cos(th), 0) + ' cm²';
+}
+
+bindRange('B', v => fmt(v, 2) + ' T', v => { P.B = v; });
+bindRange('A', v => fmt(v, 0) + ' cm²', v => { P.A = v; });
+const thEl = bindRange('th', v => fmt(v, 0) + '°', v => { P.th = v; thShown = v; });
+bindCheck('showN', v => { P.showN = v; });
+bindCheck('showAll', v => { P.showAll = v; });
+document.querySelectorAll('button[data-th]').forEach(b => b.addEventListener('click', () => {
+  P.th = +b.dataset.th; thEl.value = P.th; $('#thOut').textContent = fmt(P.th, 0) + '°';
+}));
+
+startLoop(dt => {
+  thShown += (P.th - thShown) * (1 - Math.exp(-dt * 8));
+  if (Math.abs(P.th - thShown) < 0.05) thShown = P.th;
+  drawScene(); drawTop(); drawPlot(); updateText();
+});
+</script>
+</body>
+</html>

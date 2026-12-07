@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3 · Lenz' lov – trin for trin</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .scenario { background: #fff8e8; border: 1px solid #f1dca8; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: .95rem; }
+  .q { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+  .q.locked { opacity: .45; }
+  .q.done { border-color: #a6dcbc; background: #f2fbf5; }
+  .q .qt { font-weight: 600; font-size: .93rem; margin-bottom: 6px; }
+  .q .num { display: inline-block; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; text-align: center; font-size: .8rem; line-height: 22px; margin-right: 6px; }
+  .q.done .num { background: var(--green); }
+  .fb { font-size: .88rem; margin-top: 6px; }
+  .fb.ok { color: #17663a; }
+  .fb.no { color: #b3262f; }
+  .score { font-size: .9rem; color: var(--muted); }
+  .pick { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; font-size: .9rem; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <a href="index.html">← Oversigt</a>
+  <h1>3 · Lenz' lov – retningen af den inducerede strøm</h1>
+  <span class="lvl">Niveau: mellem</span>
+</header>
+<main>
+<div class="layout">
+  <div>
+    <div class="card">
+      <canvas id="scene" class="scene"></canvas>
+      <p class="hint">Svar på spørgsmålene til højre ét ad gangen. For hvert rigtigt svar tegnes mere på figuren.</p>
+    </div>
+    <div class="card tasks">
+      <h2>Fremgangsmåde (huskeregel)</h2>
+      <ol>
+        <li><b>Find B:</b> Hvilken vej peger magnetens felt gennem spolen? (Feltlinjer går ud af N og ind i S.)</li>
+        <li><b>Find ændringen:</b> Bliver fluxen gennem spolen større eller mindre?</li>
+        <li><b>Lenz:</b> B<sub>ind</sub> modvirker ændringen. Vokser fluxen → B<sub>ind</sub> modsat B. Aftager fluxen → B<sub>ind</sub> samme vej som B.</li>
+        <li><b>Højrehåndsreglen:</b> Tommelfingeren i B<sub>ind</sub>'s retning – fingrene viser strømmens retning.</li>
+        <li><b>Fortegn:</b> Med positiv retning for Φ<sub>B</sub> opad giver U<sub>ind</sub> = −dΦ<sub>B</sub>/dt fortegnet. Positiv U<sub>ind</sub> ↔ strøm mod uret set ovenfra.</li>
+      </ol>
+    </div>
+  </div>
+
+  <aside class="card controls">
+    <h3>Situation</h3>
+    <div class="scenario" id="desc"></div>
+    <div class="btnrow"><button class="primary" id="newRand">🎲 Ny tilfældig situation</button></div>
+    <details>
+      <summary class="note" style="cursor:pointer">Vælg selv situationen</summary>
+      <div class="pick" style="margin-top:8px">
+        <label for="sSide">Magneten er</label>
+        <select id="sSide"><option value="above">over spolen</option><option value="below">under spolen</option></select>
+        <label for="sPole">Mod spolen vender</label>
+        <select id="sPole"><option value="N">nordpolen</option><option value="S">sydpolen</option></select>
+        <label for="sMove">Magneten bevæger sig</label>
+        <select id="sMove"><option value="toward">hen mod spolen</option><option value="away">væk fra spolen</option></select>
+      </div>
+      <div class="btnrow"><button id="usePick">Brug denne situation</button></div>
+    </details>
+    <h3>Spørgsmål</h3>
+    <div id="questions"></div>
+    <p class="score" id="score"></p>
+  </aside>
+</div>
+</main>
+
+<script src="common.js"></script>
+<script>
+'use strict';
+const VIEW_H = 0.36, MAG_L = 0.05, MAG_W = 0.016, COIL_R = 0.045, COIL_L = 0.03, NEAR = 0.07, FAR = 0.15;
+let sc = { side: 'above', pole: 'N', motion: 'toward' };
+let step = 0, wrongThis = false, score = { right: 0, total: 0 };
+const A = { a: 0, hold: 0, chev: 0 };
+
+function derived(s) {
+  const Bdir = (s.pole === 'N' ? -1 : 1) * (s.side === 'above' ? 1 : -1);
+  const inc = s.motion === 'toward' ? 1 : -1;
+  const Bind = -Bdir * inc;
+  return { Bdir, inc, Bind, dphi: Bdir * inc, U: Bind, force: inc };
+}
+const dirTxt = d => d > 0 ? 'opad' : 'nedad';
+const curTxt = d => d > 0 ? 'mod uret' : 'med uret';
+
+function questions() {
+  const d = derived(sc);
+  const poleName = sc.pole === 'N' ? 'Nordpolen' : 'Sydpolen';
+  return [
+    { q: 'Hvilken retning har magnetens felt B inde i spolen?',
+      opts: [['Opad ↑', 1], ['Nedad ↓', -1]], correct: d.Bdir,
+      ok: `Feltlinjerne går ud af nordpolen og ind i sydpolen. ${poleName} vender mod spolen, så feltet peger ${sc.pole === 'N' ? 'væk fra' : 'hen mod'} magneten – altså ${dirTxt(d.Bdir)} gennem spolen.`,
+      hint: 'Kig på feltlinjerne: Feltlinjer går ud af N og ind i S.' },
+    { q: 'Hvad sker der med den magnetiske flux gennem spolen?',
+      opts: [['Den vokser', 1], ['Den aftager', -1]], correct: d.inc,
+      ok: d.inc > 0 ? 'Magneten kommer tættere på, så feltet i spolen bliver stærkere – der går flere feltlinjer gennem spolen. Fluxen vokser.'
+                    : 'Magneten fjerner sig, så feltet i spolen bliver svagere – der går færre feltlinjer gennem spolen. Fluxen aftager.',
+      hint: 'Feltet er stærkest tæt på magnetens poler.' },
+    { q: 'Hvilken retning har det inducerede felt B_ind inde i spolen?',
+      opts: [['Opad ↑', 1], ['Nedad ↓', -1]], correct: d.Bind,
+      ok: d.inc > 0 ? `Lenz' lov: Fluxen vokser, så B<sub>ind</sub> modvirker det ved at pege <b>modsat</b> magnetens felt – altså ${dirTxt(d.Bind)}.`
+                    : `Lenz' lov: Fluxen aftager, så B<sub>ind</sub> modvirker det ved at pege <b>samme vej</b> som magnetens felt (det „prøver“ at holde fluxen oppe) – altså ${dirTxt(d.Bind)}.`,
+      hint: 'B_ind modvirker ændringen – ikke nødvendigvis feltet selv. Vokser fluxen eller aftager den?' },
+    { q: 'Hvilken vej løber den inducerede strøm i spolen, set ovenfra?',
+      opts: [['Med uret ↻', -1], ['Mod uret ↺', 1]], correct: d.Bind,
+      ok: `Højrehåndsreglen: Lad tommelfingeren pege i B<sub>ind</sub>'s retning (${dirTxt(d.Bind)}). Fingrene krummer så i strømmens retning: <b>${curTxt(d.Bind)}</b> set ovenfra.`,
+      hint: 'Brug højre hånd: tommelfingeren i retning af B_ind. Hvis tommelfingeren peger op mod dig, krummer fingrene mod uret.' },
+    { q: 'Positiv retning for Φ_B er opad (så positiv omløbsretning er mod uret set ovenfra). Hvilket fortegn har U_ind?',
+      opts: [['Positiv', 1], ['Negativ', -1]], correct: d.U,
+      ok: `Φ<sub>B</sub> er ${d.Bdir > 0 ? 'positiv (feltet peger opad)' : 'negativ (feltet peger nedad)'} og bliver numerisk ${d.inc > 0 ? 'større' : 'mindre'}, så dΦ<sub>B</sub>/dt er ${d.dphi > 0 ? 'positiv' : 'negativ'}. Derfor er U<sub>ind</sub> = −dΦ<sub>B</sub>/dt <b>${d.U > 0 ? 'positiv' : 'negativ'}</b>. Det passer med, at strømmen løber ${curTxt(d.Bind)} set ovenfra.`,
+      hint: 'Find først fortegnet for Φ_B (op = positiv) og om den bliver numerisk større eller mindre. Brug så U_ind = −dΦ_B/dt.' },
+    { q: 'Frastøder eller tiltrækker spolen magneten?',
+      opts: [['Frastøder', 1], ['Tiltrækker', -1]], correct: d.force,
+      ok: `Spolen bliver en elektromagnet, der modvirker bevægelsen. ${d.inc > 0 ? 'Magneten bremses, når den nærmer sig – spolen <b>frastøder</b> den.' : 'Magneten holdes tilbage, når den fjernes – spolen <b>tiltrækker</b> den.'} Man skal altså udføre et arbejde for at flytte magneten. Det arbejde bliver til elektrisk energi i spolen.`,
+      hint: 'Lenz\' lov: Virkningen modarbejder altid årsagen (bevægelsen).' },
+  ];
+}
+
+function sub(t) { return t.replace(/_ind/g, '<sub>ind</sub>').replace(/_B/g, '<sub>B</sub>'); }
+
+function render() {
+  const sideTxt = sc.side === 'above' ? 'over' : 'under';
+  $('#desc').innerHTML = `Magneten er <b>${sideTxt}</b> spolen med <b>${sc.pole === 'N' ? 'nordpolen' : 'sydpolen'}</b> vendt mod spolen. Den bevæger sig <b>${sc.motion === 'toward' ? 'hen mod' : 'væk fra'}</b> spolen.`;
+  const Q = questions(), box = $('#questions');
+  box.innerHTML = '';
+  Q.forEach((q, i) => {
+    const div = document.createElement('div');
+    div.className = 'q' + (i < step ? ' done' : i > step ? ' locked' : '');
+    div.innerHTML = `<div class="qt"><span class="num">${i + 1}</span>${sub(q.q)}</div>`;
+    if (i < step) {
+      div.innerHTML += `<div class="fb ok">✔ ${q.ok}</div>`;
+    } else if (i === step) {
+      const row = document.createElement('div'); row.className = 'btnrow';
+      q.opts.forEach(([label, val]) => {
+        const b = document.createElement('button'); b.textContent = label;
+        b.addEventListener('click', () => answer(val));
+        row.appendChild(b);
+      });
+      div.appendChild(row);
+      const fb = document.createElement('div'); fb.className = 'fb no'; fb.id = 'fb'; div.appendChild(fb);
+    }
+    box.appendChild(div);
+  });
+  if (step >= Q.length) {
+    const done = document.createElement('p'); done.className = 'note';
+    done.innerHTML = '<b>Godt klaret!</b> Tryk på „Ny tilfældig situation“ for at prøve igen.';
+    box.appendChild(done);
+  }
+  $('#score').textContent = score.total ? `Rigtige i første forsøg: ${score.right} af ${score.total}` : '';
+}
+
+function answer(val) {
+  const q = questions()[step];
+  if (val === q.correct) {
+    score.total++; if (!wrongThis) score.right++;
+    wrongThis = false; step++; render();
+  } else {
+    wrongThis = true;
+    $('#fb').innerHTML = '✘ Ikke helt. ' + sub(q.hint);
+  }
+}
+
+function setScenario(s) {
+  sc = s; step = 0; wrongThis = false; A.a = 0; A.hold = 0;
+  $('#sSide').value = s.side; $('#sPole').value = s.pole; $('#sMove').value = s.motion;
+  render();
+}
+$('#newRand').addEventListener('click', () => {
+  let s;
+  do {
+    s = { side: Math.random() < 0.5 ? 'above' : 'below', pole: Math.random() < 0.5 ? 'N' : 'S', motion: Math.random() < 0.5 ? 'toward' : 'away' };
+  } while (s.side === sc.side && s.pole === sc.pole && s.motion === sc.motion);
+  setScenario(s);
+});
+$('#usePick').addEventListener('click', () => setScenario({ side: $('#sSide').value, pole: $('#sPole').value, motion: $('#sMove').value }));
+
+/* ---- Tegning ---- */
+const scene = $('#scene');
+function draw(dt) {
+  // animation: bevæg magneten (2,2 s), hold (0,6 s), start forfra
+  let speed = 0;
+  if (A.hold > 0) { A.hold -= dt; if (A.hold <= 0) A.a = 0; }
+  else { A.a += dt / 2.2; if (A.a >= 1) { A.a = 1; A.hold = 0.6; } else speed = 6 * A.a * (1 - A.a) / 1.5; }
+  const e = smoothstep(A.a);
+  const dist = sc.motion === 'toward' ? FAR + (NEAR - FAR) * e : NEAR + (FAR - NEAR) * e;
+  const sgn = sc.side === 'above' ? 1 : -1;
+  const zMag = sgn * dist;
+  const northUp = (sc.side === 'above') === (sc.pole === 'S');
+  const zN = zMag + (northUp ? 1 : -1) * MAG_L / 2, zS = zMag - (northUp ? 1 : -1) * MAG_L / 2;
+  const d = derived(sc);
+
+  const { ctx, w, h } = setupCanvas(scene);
+  ctx.clearRect(0, 0, w, h);
+  const s = h / VIEW_H, cx = w * 0.42, cy = sc.side === 'above' ? h * 0.7 : h * 0.3;
+  const X = x => cx + x * s, Y = z => cy - z * s;
+
+  drawDipoleField(ctx, (x, z) => [X(x), Y(z)], zN, zS, { r0: 0.003, bounds: 0.45, n: 16, color: 'rgba(47,111,222,0.22)' });
+
+  const rx = COIL_R * s, ry = rx * 0.3, nT = 5, ys = [];
+  for (let i = 0; i < nT; i++) ys.push(Y(COIL_L / 2 - COIL_L * (i + 0.5) / nT));
+  ctx.lineWidth = 3; ctx.strokeStyle = '#9a4f1c';
+  for (const y of ys) { ctx.beginPath(); ctx.ellipse(cx, y, rx, ry, 0, Math.PI, 2 * Math.PI); ctx.stroke(); }
+
+  ctx.lineWidth = 3.5; ctx.strokeStyle = '#d07a35';
+  for (const y of ys) { ctx.beginPath(); ctx.ellipse(cx, y, rx, ry, 0, 0, Math.PI); ctx.stroke(); }
+
+  // B-pile i spolen (efter spm. 1)
+  const strength = clamp(Math.pow(NEAR / dist, 2.2), 0, 1);
+  if (step >= 1) {
+    const L = 50 + 60 * strength;
+    for (const xo of [-0.6, 0.6]) {
+      drawArrow(ctx, cx + xo * rx, cy + d.Bdir * L / 2, cx + xo * rx, cy - d.Bdir * L / 2, '#2f6fde', 3, 11);
+    }
+    ctx.fillStyle = '#2f6fde'; ctx.font = 'italic 600 16px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    ctx.fillText('B', cx - 0.6 * rx - 8, cy - d.Bdir * (L / 2 - 6));
+  }
+  // B_ind (efter spm. 3)
+  if (step >= 3) {
+    const L = 100 * speed;
+    if (L > 4) drawArrow(ctx, cx, cy + d.Bind * L / 2, cx, cy - d.Bind * L / 2, '#1f9d55', 5, 13);
+    ctx.fillStyle = '#1f9d55'; ctx.font = 'italic 600 15px system-ui'; ctx.textBaseline = 'middle';
+    drawRich(ctx, 'B_{ind}', cx + 8, cy - d.Bind * 52, 'left');
+  }
+
+  // strøm (efter spm. 4)
+  if (step >= 4) {
+    A.chev -= d.Bind * speed * dt * 0.9;
+    for (const y of ys) drawCurrentChevrons(ctx, cx, y, rx, ry, d.Bind, A.chev, clamp(speed * 1.5, 0, 1));
+  }
+
+  // magnet
+  drawBarMagnet(ctx, cx, Y(zMag), MAG_W * s * 1.3, MAG_L * s, northUp);
+  // fartpil
+  const vdir = sc.motion === 'toward' ? -sgn : sgn;          // +1 = op
+  const mx = cx + MAG_W * s * 0.65 + 18, my = Y(zMag);
+  drawArrow(ctx, mx, my + vdir * 22, mx, my - vdir * 22, '#7b4bd6', 3, 10);
+  ctx.fillStyle = '#7b4bd6'; ctx.font = 'italic 600 15px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText('v', mx + 8, my);
+
+  // kraft på magneten (efter spm. 6)
+  if (step >= 6) {
+    const fdir = d.force > 0 ? sgn : -sgn;                    // frastødning: væk fra spolen
+    const fx = cx - MAG_W * s * 0.65 - 22;
+    drawArrow(ctx, fx, my + fdir * 25, fx, my - fdir * 25, '#e07b00', 4, 12);
+    ctx.fillStyle = '#e07b00'; ctx.font = 'italic 600 15px system-ui'; ctx.textAlign = 'right';
+    ctx.fillText('F', fx - 8, my);
+  }
+
+  // tekst om fluxændring (efter spm. 2)
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  const tx = cx + rx + 30;
+  if (step >= 2) {
+    ctx.fillStyle = '#1d2433'; ctx.font = '600 14px system-ui';
+    drawRich(ctx, d.inc > 0 ? '|Φ_{B}| vokser' : '|Φ_{B}| aftager', tx, cy - 12, 'left');
+  }
+  if (step >= 5) {
+    ctx.fillStyle = d.U > 0 ? '#1f9d55' : '#d8343f'; ctx.font = '600 14px system-ui';
+    drawRich(ctx, d.U > 0 ? 'U_{ind} > 0' : 'U_{ind} < 0', tx, cy + 14, 'left');
+  }
+
+  // positiv retning
+  ctx.fillStyle = '#5b6478'; ctx.font = '12px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  drawRich(ctx, 'Positiv retning for Φ_{B}: opad', 12, h - 30);
+  ctx.fillText('Positiv omløbsretning: mod uret set ovenfra', 12, h - 12);
+
+  // set ovenfra (efter spm. 4)
+  const ix = w - 85, iy = 85, ir = 45;
+  ctx.fillStyle = '#f7f8fb'; ctx.strokeStyle = '#dde2ec'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.roundRect(ix - 70, iy - 72, 140, 162, 10); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#5b6478'; ctx.font = '12px system-ui'; ctx.textAlign = 'center';
+  ctx.fillText('Spolen set ovenfra', ix, iy - 56);
+  ctx.strokeStyle = '#d07a35'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(ix, iy + 5, ir - 8, 0, 7); ctx.stroke();
+  if (step >= 4) {
+    const ccw = d.Bind > 0, r2 = ir - 18;
+    ctx.strokeStyle = '#e07b00'; ctx.lineWidth = 3;
+    const a0 = -Math.PI / 2 + 0.3, a1 = a0 + (ccw ? -1 : 1) * 1.6 * Math.PI;
+    ctx.beginPath(); ctx.arc(ix, iy + 5, r2, a0, a1, ccw); ctx.stroke();
+    const ex = ix + r2 * Math.cos(a1), ey = iy + 5 + r2 * Math.sin(a1);
+    const tdx = (ccw ? 1 : -1) * Math.sin(a1), tdy = (ccw ? -1 : 1) * Math.cos(a1);
+    ctx.fillStyle = '#e07b00'; ctx.beginPath();
+    ctx.moveTo(ex + tdx * 9, ey + tdy * 9);
+    ctx.lineTo(ex - tdx * 4 - tdy * 7, ey - tdy * 4 + tdx * 7);
+    ctx.lineTo(ex - tdx * 4 + tdy * 7, ey - tdy * 4 - tdx * 7);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#1d2433'; ctx.font = '600 12px system-ui';
+    ctx.fillText(ccw ? 'mod uret' : 'med uret', ix, iy + 78);
+    // B_ind set ovenfra: prik (ud mod os) eller kryds (ind)
+    ctx.fillStyle = '#1f9d55'; ctx.strokeStyle = '#1f9d55'; ctx.lineWidth = 2.5;
+    if (d.Bind > 0) { ctx.beginPath(); ctx.arc(ix, iy + 5, 5, 0, 7); ctx.fill(); }
+    else { ctx.beginPath(); ctx.moveTo(ix - 6, iy - 1); ctx.lineTo(ix + 6, iy + 11); ctx.moveTo(ix + 6, iy - 1); ctx.lineTo(ix - 6, iy + 11); ctx.stroke(); }
+  } else {
+    ctx.fillStyle = '#9aa3b5'; ctx.font = '600 22px system-ui'; ctx.textBaseline = 'middle'; ctx.fillText('?', ix, iy + 5);
+  }
+}
+
+setScenario(sc);
+startLoop(draw);
+</script>
+</body>
+</html>

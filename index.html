@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Induktion – simulationer</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .intro { max-width: 820px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; margin-top: 16px; }
+  a.sim { display: block; text-decoration: none; color: inherit; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; transition: box-shadow .15s, transform .15s; }
+  a.sim:hover { box-shadow: 0 6px 20px rgba(29,36,51,.12); transform: translateY(-2px); }
+  a.sim h2 { margin: 6px 0 6px; font-size: 1.1rem; }
+  a.sim p { margin: 0 0 8px; font-size: .93rem; color: var(--muted); }
+  .tag { display: inline-block; font-size: .75rem; font-weight: 600; padding: 2px 8px; border-radius: 99px; }
+  .t1 { background: #e3f4ea; color: #17663a; }
+  .t2 { background: #fff1d6; color: #8a5a00; }
+  .t3 { background: #fde3e5; color: #9b1f29; }
+  .concepts { font-size: .82rem; color: var(--accent); }
+  .teacher { margin-top: 24px; }
+</style>
+</head>
+<body>
+<header class="top"><h1>Induktion – interaktive simulationer</h1></header>
+<main>
+  <div class="intro">
+    <p>Simulationerne hører til afsnittet om <b>Faradays induktionslov og magnetisk flux</b>. De starter med det simple forsøg med en magnet og en spole og bygger op til generatoren. Hver simulation har en række spørgsmål under „Undersøg“.</p>
+  </div>
+  <div class="grid">
+    <a class="sim" href="1-magnet-og-spole.html">
+      <span class="tag t1">Begynder</span>
+      <h2>1 · Magnet og spole</h2>
+      <p>Træk en magnet op og ned gennem en spole og se amperemeteret give udslag. Undersøg betydningen af fart, antal vindinger, modstand og magnetens retning. Prøv også at lade magneten falde frit gennem spolen.</p>
+      <div class="concepts">Forsøget i figur 21.5.2 · U<sub>ind</sub> ∝ N · I ∝ 1/R</div>
+    </a>
+    <a class="sim" href="2-magnetisk-flux.html">
+      <span class="tag t1">Begynder</span>
+      <h2>2 · Magnetisk flux</h2>
+      <p>En flade i et homogent felt. Skift B, A og vinklen θ, og tæl de feltlinjer, der går gennem fladen. Se fladen „langs feltlinjerne“ for at forstå, hvorfor der står cos θ i formlen.</p>
+      <div class="concepts">Φ<sub>B</sub> = B·A·cos θ (21.5.2) · enheden Wb</div>
+    </a>
+    <a class="sim" href="3-lenz-lov.html">
+      <span class="tag t2">Mellem</span>
+      <h2>3 · Lenz' lov trin for trin</h2>
+      <p>Bestem retningen af den inducerede strøm i en række situationer: feltets retning → fluxændring → B<sub>ind</sub> → strømretning → fortegn for U<sub>ind</sub> → kraft på magneten.</p>
+      <div class="concepts">Lenz' lov · højrehåndsreglen · positiv omløbsretning (fig. 21.5.4)</div>
+    </a>
+    <a class="sim" href="4-faradays-lov.html">
+      <span class="tag t2">Mellem</span>
+      <h2>4 · Faradays induktionslov</h2>
+      <p>Styr magnetfeltet gennem en spole manuelt eller med færdige forløb. Sammenlign graferne for B, Φ<sub>B</sub> og U<sub>ind</sub>, og aflæs hældninger, så du kan tjekke formlen.</p>
+      <div class="concepts">U<sub>ind</sub> = −dΦ<sub>B</sub>/dt (21.5.1) · U<sub>ind</sub> = −N·A·cos θ·dB/dt (21.5.4)</div>
+    </a>
+    <a class="sim" href="5-generator.html">
+      <span class="tag t3">Avanceret</span>
+      <h2>5 · Generatoren</h2>
+      <p>En spole roterer i et homogent felt. Fluxen varierer som cos θ, og spændingen som sin θ. Undersøg U<sub>max</sub> = N·B·A·ω og forstå, hvorfor der opstår vekselstrøm.</p>
+      <div class="concepts">θ = ω·t · U<sub>ind</sub> = N·B·A·ω·sin(ω·t)</div>
+    </a>
+  </div>
+
+  <section class="card teacher">
+    <h2>Til læreren</h2>
+    <ul class="note" style="font-size:.92rem">
+      <li>Alle simulationer kører direkte i browseren. Hele mappen kan lægges på fx Lectio, Teams eller en webserver, eller åbnes lokalt. Filerne <code>style.css</code> og <code>common.js</code> skal ligge i samme mappe.</li>
+      <li>Fortegnskonventionen er bogens: Vælg en positiv retning for Φ<sub>B</sub> (tommelfingeren). Fingrene på højre hånd angiver så den positive omløbsretning. I simulation 1 og 3 er positiv retning opad, så positiv strøm løber mod uret set ovenfra.</li>
+      <li>I simulation 1 er magneten modelleret som to magnetiske poler. Feltet er derfor ikke homogent, og U<sub>ind</sub> er ikke helt proportional med spolens areal. Simulation 4 bruger et homogent felt, og der passer formlerne præcist. Det svarer til bogens bemærkning om, at forsøgene bliver mere nøjagtige i et homogent felt.</li>
+      <li>Selvinduktion og energiforbrug (magnetisk bremsning) er ikke medtaget. Magneten i „Fald“ falder altså helt frit.</li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>
